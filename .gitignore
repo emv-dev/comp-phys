@@ -1,0 +1,8 @@
+*.o
+syrup
+accuracy
+check_rk10
+*.dat
+rk10.bak
+*.png
+!docs/*.png

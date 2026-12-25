@@ -7,7 +7,9 @@
 
 #define SIMTIME 15
 
-using namespace std;
+using std::cout;
+using std::endl;
+using std::fstream;
 using namespace eqm;
 
 

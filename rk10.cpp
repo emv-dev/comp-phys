@@ -43,11 +43,14 @@ eqm::rk10::rk10(hamilton G,nvector r0,bool wantbackup){
 		std::cerr << "r is: " << r << std::endl;
 		isbackup.close();
 	} else {
-		std::cerr << "Created backup file: rk10.bak" << std::endl;
 		r = r0;
 	}
-	backup.open("rk10.bak");
-	backup << std::setprecision(20);
+	usebackup = wantbackup;
+	if(usebackup){
+		std::cerr << "Writing progress to rk10.bak" << std::endl;
+		backup.open("rk10.bak");
+		backup << std::setprecision(20);
+	}
 }
 
 eqm::rk10::~rk10(){
@@ -76,6 +79,11 @@ eqm::T eqm::rk10::step(eqm::T tf){
 
 	while(t < tf){
 		errs = 0;
+		//shorten the final step so we land exactly on tf instead of overshooting it.
+		const eqm::T usual_dt = dt;
+		const bool last = (t + dt >= tf);
+		if(last)
+			dt = tf - t;
 		//calculate our first value for drdt;
 		drdt[0] = F(r,t);
 
@@ -104,8 +112,10 @@ eqm::T eqm::rk10::step(eqm::T tf){
 		// std::cerr << "Error is: " << scalarerr << std::endl;
 		if(scalarerr > errmax && errs != errcounts){
 			dt /= alpha;
+#ifdef RK10_VERBOSE
 			std::cerr << "Error was: " << scalarerr << std::endl;
 			std::cerr << "Setting dt to " << dt << std::endl;
+#endif
 			if(errs++ != errcounts)
 				// std::cerr << "dt is: " << dt << std::endl;
 				goto loopstart; //restart at the while loop.
@@ -118,17 +128,26 @@ eqm::T eqm::rk10::step(eqm::T tf){
 		for (int n = 0; n < 17; ++n)
 			r = r + dt*ck[n]*drdt[n];
 		t += dt;
+		if(last){
+			t = tf;
+			//keep a step size the error control had to shrink; otherwise resume the usual one.
+			if(errs == 0)
+				dt = std::max(dt, usual_dt);
+		}
 
-		backup.seekp(0);
-		backup << t << ' ' << dt << ' ' << r;
+		if(usebackup){
+			backup.seekp(0);
+			backup << t << ' ' << dt << ' ' << r;
+		}
 	}
+	return scalarerr;
 }
 
 eqm::T eqm::rk10::step(){
 	//this isn't recursive, because step that 
 	//takes an argument is different from step()
 	//which doesn't. 
-	eqm::rk10::step(t+dt);
+	return eqm::rk10::step(t+dt);
 }
 
 

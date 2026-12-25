@@ -1,26 +1,53 @@
 # comp-phys
-A set of C++ libraries for doing numerical physics!!! It includes
-a vector class, and tenth order (unconfirmed) Runge-Kutta method with adaptive step and
-error checking, and calculation back up!!!
-The paper used for implementing RK10 can be found [here](https://web.archive.org/web/20160821182327/http://sce.uhcl.edu/feagin/courses/rk10.pdf)
-- [Things to note.](#things-to-note)
-- [vec.h](#vech)
-	- [vector](#vector)
-	- [nvector](#nvector)
-		- [The Cool Extra Thing about nvector](#the-cool-extra-thing-about-nvector)
-- [rk10.h](#rk10h)
-	- [Checking out the source code](#checking-out-the-source-code)
-	- [Using rk10 without backup](#using-rk10-without-backup)
-		- [How to use F](#how-to-use-f)
-		- [How to initialize the rk10 class](#how-to-initialize-the-rk10-class)
-			- [Changing Simulation Parameters](#changing-simulation-parameters)
-			- [Running rk10!](#running-rk10)
-	- [Backup](#backup)
-	- [Changing rk10](#changing-rk10)
 
-		**(made with doctoc.herokuapp.com)**
+[![CI](https://github.com/emv-dev/comp-phys/actions/workflows/ci.yml/badge.svg)](https://github.com/emv-dev/comp-phys/actions/workflows/ci.yml)
 
-#Things to note.
+A small C++ library for numerical physics, written in 2016: 3D and
+N-dimensional vector classes with natural operator syntax, and an adaptive-step
+**10th-order Runge-Kutta integrator** (Feagin's RK10 with an embedded error estimate),
+with optional checkpointing so long runs can resume after a crash.
+
+![Two masses spiralling together under drag, integrated with RK10](docs/galaxies.png)
+
+```c++
+// Two bodies with gravity and drag: the state is packed as (r1, r2, v1, v2).
+nvector galaxy(nvector s, T t) {
+    vector r1, r2, v1, v2;
+    s >> r1 >> r2 >> v1 >> v2;
+    vector F1 = G*M1*M2/pow((r1-r2).mag(), 2)*(r2-r1).uv() - b*v1;
+    vector F2 = G*M1*M2/pow((r1-r2).mag(), 2)*(r1-r2).uv() - b*v2;
+    return nvector() << v1 << v2 << F1/M1 << F2/M2;
+}
+```
+
+## Build and test
+
+```bash
+make test     # builds the library and runs the automated checks
+make all      # builds the galaxy demo (./syrup) and the accuracy study (./accuracy)
+make plt      # renders the demo orbits with gnuplot
+```
+
+`make test` checks vector algebra, exponential growth against the exact solution
+(relative error ~1e-15), and that a circular Kepler orbit closes after one period with
+energy drift ~1e-14.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `vec.h`, `vec.cpp` | `eqm::vector` (3D) and `eqm::nvector` (N-D) with arithmetic, dot and cross products |
+| `rk10.h`, `rk10.cpp` | Adaptive RK10 integrator with error control and `rk10.bak` checkpoints |
+| `galaxieswithsyrup.cpp` | Demo: two point masses spiralling in under drag |
+| `test_accuracy.cpp` | Accuracy study against exact exponentials |
+| `tests/check_rk10.cpp` | Automated checks run by `make test` and CI |
+
+The RK10 coefficients follow T. Feagin, "A Tenth-Order Runge-Kutta Method with Error
+Estimate" ([archived PDF](https://web.archive.org/web/20160821182327/http://sce.uhcl.edu/feagin/courses/rk10.pdf)).
+
+## Library reference
+
+## Things to note.
 Everything is in the eqm namespace, so to access everything you either need
 to add `eqm::` or `using namespace eqm`
 
@@ -28,9 +55,9 @@ If you're a primo-coder who doesn't want to read through my verbosity, just chec
 `vec.h` and `rk10.h` for almost everything you need to know. Be warned that `rk10.h`
 is verbose too.
 
-# vec.h
+## vec.h
 Contains two classes, `eqm::nvector` and `eqm::vector`.
-## vector
+### vector
 For `eqm::vector`, all the arithmetic operations are supported.
 ```c++
 eqm::vector u;       	//declare a vector with no argument u == vector(0,0,0);
@@ -62,7 +89,7 @@ v[2] = 3;
 //and print it out to the terminal/file
 cout << v << endl; //is defined!!
 ```
-## nvector
+### nvector
 `nvector` extends the functionality of `vector` to n-dimensions! Plus a little extra.
 This extra, is the ability to concatenate `vector`s to an `nvector` as well as rip it 
 apart again.
@@ -102,7 +129,7 @@ u[i]    //also works!!
 // Hooray error checking!!
 ```
 
-### The Cool Extra Thing about `nvector`
+#### The Cool Extra Thing about `nvector`
 Suppose you have an arbitrary number of vectors, that you want to pass to a function,
 and still preserve the vector space structure, you can with `nvector`s!!!
 
@@ -149,18 +176,18 @@ r = r >> x >> y >> z;
 ```
 does (in effect) nothing.
 
-# rk10.h
+## rk10.h
 
 Oooo! This is a cool puppy, it makes implementing a runge-kutta method painless!
 It also has backup functionality!! So if your code takes a dip, you can pick up from
 the same spot!!
 
-## Checking out the source code
+### Checking out the source code
 
 For those who are interested in how rk10 works, I kind of started commenting it heavily,
 it isn't completely done. But there is stuff in there.
 
-## Using rk10 without backup
+### Using rk10 without backup
 To define a system that you want to integrate, you need to define first and foremost,
 the first order differential equations that define it, and the starting point.
 The format of these are
@@ -169,7 +196,7 @@ nvector F(nvector r, long double t);	//the function that calculates our first de
 nvector r;                          	//defines all our initial positions.
 ```
 
-### How to use F
+#### How to use F
 If you want to see why I did it this way, we can begin to see the full generality of F
 by considering a two particle system with quadratic drag. Let's suppose they're like
 planets and they orbit around each other with a 1/r^2 force between them. We can define they're initial
@@ -212,7 +239,7 @@ nvector galaxy(nvector r, long double t){
 Note that this was relatively simple to write and can be easily extended to N particles!
 Finite element analysis for a 305 project anyone??
 
-### How to initialize the rk10 class
+#### How to initialize the rk10 class
 
 To initialize the rk10 class we just need to have our initial position vector ready,
 and our derivatives function ready. Using what we have from the previous section,
@@ -230,7 +257,7 @@ between functions and pointers to functions.
 Now, **by default**, t = 0, and dt = 0.01. If you don't want that, there are member functions
 of rk10, that let you change that.
 
-#### Changing Simulation Parameters
+##### Changing Simulation Parameters
 Here are useful rk10 member functions
 ```c++
 void seterr(T minerr, T maxerr);      	//sets error bounds, so you're accurate enough, but not too accurate.
@@ -249,7 +276,7 @@ nvector R(){return r;};             	// This returns the configuration space vec
                                     	// your system.
 ```
 
-#### Running rk10!
+##### Running rk10!
 You can find a sample rk10 simulation in `galaxieswithsyrup.cpp`.
 You can use the makefile to run it and plot it, provided you have `gnuplot.`
 
@@ -264,7 +291,7 @@ for one step.
 
 To record, the position after it is finished calculating you can call `R()` which returns
 the current position `nvector`. 
-## Backup
+### Backup
 
 Using backup functionality requires some finesse, which is nothing more than a couple if statements.
 However note that the `rk10.bak` will get destroyed at the end of the simulation, so if you would like
@@ -294,7 +321,7 @@ while(simulation.time() < T){
 
 
 
-## Changing rk10
+### Changing rk10
 You can make it a twentieth order method (and they *do* exist) if you want! All you need to do is change
 the matricies `ak`, `ck`, and `bkj` and the appropriate dimensions all throughout the code,
 as well as the calculation for the error nvector which will then be different.

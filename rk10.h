@@ -57,6 +57,7 @@ namespace eqm{
 		T dt, t;
 		T errmax; //our desired error bound.
 		T errmin; //our desired error bound.
+		bool usebackup;	//write progress to rk10.bak after every step
 		int errs,errcounts;	//the number of times we tried to change dt to reduce/increase error 
 		                   	//and the most amount of times we can do that.
 		T alpha; //the factor by which we change our timestep.
